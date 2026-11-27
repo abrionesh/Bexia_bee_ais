@@ -1,0 +1,6 @@
+{
+  "name": "BexIA",
+  "description": "Convierte la web de tu negocio en 20 publicaciones listas para revisar y programar en Instagram y Facebook.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

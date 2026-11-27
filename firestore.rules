@@ -1,0 +1,418 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Safety net: denegación por defecto
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Primitivas globales ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'abrionesh@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isSignedIn()
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // === Validadores de Entidades (Blueprints) ===
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'plan', 'planStatus', 'simulatedCardLast4', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'plan', 'planStatus', 'simulatedCardLast4', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['usuario', 'admin']
+        && data.plan in ['inicial', 'negocio', 'agencia']
+        && data.planStatus in ['activo', 'prueba', 'cancelado']
+        && data.simulatedCardLast4 is string && data.simulatedCardLast4.size() <= 4 && data.simulatedCardLast4.matches('^[0-9]{0,4}$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['email', 'billingName', 'taxId', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'billingName', 'taxId', 'updatedAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.billingName is string && data.billingName.size() <= 140
+        && data.taxId is string && data.taxId.size() <= 32
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStringList(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'websiteUrl', 'sector', 'valueProposition', 'services', 'tone', 'targetAudience', 'missingInfoQuestions', 'confirmedDetails', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'websiteUrl', 'sector', 'valueProposition', 'services', 'tone', 'targetAudience', 'missingInfoQuestions', 'confirmedDetails', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.websiteUrl is string && data.websiteUrl.size() >= 4 && data.websiteUrl.size() <= 500
+        && data.sector is string && data.sector.size() <= 120
+        && data.valueProposition is string && data.valueProposition.size() <= 1200
+        && isValidStringList(data.services, 12, 160)
+        && data.tone is string && data.tone.size() <= 300
+        && data.targetAudience is string && data.targetAudience.size() <= 600
+        && isValidStringList(data.missingInfoQuestions, 8, 280)
+        && data.confirmedDetails is string && data.confirmedDetails.size() <= 1500
+        && data.status in ['borrador', 'analizado', 'generando', 'listo']
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMetaPayload(payload) {
+      return payload is map
+        && payload.keys().hasOnly(['endpoint', 'channel', 'publishMode', 'readyForGraphApi'])
+        && (!('endpoint' in payload) || (payload.endpoint is string && payload.endpoint.size() <= 160))
+        && (!('channel' in payload) || payload.channel in ['instagram', 'facebook'])
+        && (!('publishMode' in payload) || payload.publishMode in ['simulated', 'graph_api_pending'])
+        && (!('readyForGraphApi' in payload) || payload.readyForGraphApi is bool);
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['businessId', 'ownerId', 'index', 'blockId', 'blockLabel', 'platform', 'format', 'headline', 'bodyText', 'caption', 'hashtags', 'cta', 'imageSuggestion', 'scheduledDate', 'scheduledTime', 'status', 'errorReason', 'metaReadyPayload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['businessId', 'ownerId', 'index', 'blockId', 'blockLabel', 'platform', 'format', 'headline', 'bodyText', 'caption', 'hashtags', 'cta', 'imageSuggestion', 'scheduledDate', 'scheduledTime', 'status', 'errorReason', 'metaReadyPayload', 'createdAt', 'updatedAt'])
+        && isValidId(data.businessId)
+        && isValidId(data.ownerId)
+        && data.index is int && data.index >= 1 && data.index <= 20
+        && data.blockId in ['propuesta_valor', 'servicios', 'educacion_comunidad', 'conversion']
+        && data.blockLabel is string && data.blockLabel.size() <= 120
+        && data.platform in ['instagram', 'facebook']
+        && data.format in ['carrusel', 'post', 'reel_guion', 'historia']
+        && data.headline is string && data.headline.size() <= 240
+        && data.bodyText is string && data.bodyText.size() <= 2000
+        && data.caption is string && data.caption.size() <= 2500
+        && isValidStringList(data.hashtags, 15, 60)
+        && data.cta is string && data.cta.size() <= 280
+        && data.imageSuggestion is string && data.imageSuggestion.size() <= 800
+        && data.scheduledDate is string && data.scheduledDate.size() <= 20
+        && data.scheduledTime is string && data.scheduledTime.size() <= 10
+        && data.status in ['borrador', 'programado', 'publicado', 'error']
+        && data.errorReason is string && data.errorReason.size() <= 400
+        && isValidMetaPayload(data.metaReadyPayload)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCalendarSlot(data) {
+      return data.keys().hasAll(['businessId', 'ownerId', 'postId', 'date', 'time', 'platform', 'title', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['businessId', 'ownerId', 'postId', 'date', 'time', 'platform', 'title', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.businessId)
+        && isValidId(data.ownerId)
+        && isValidId(data.postId)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.time is string && data.time.size() == 5 && data.time.matches('^[0-9]{2}:[0-9]{2}$')
+        && data.platform in ['instagram', 'facebook']
+        && data.title is string && data.title.size() <= 240
+        && data.status in ['borrador', 'programado', 'publicado', 'error']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEventLog(data) {
+      return data.keys().hasAll(['ownerId', 'businessId', 'postId', 'eventType', 'platform', 'status', 'summary', 'metaEndpointPreview', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'businessId', 'postId', 'eventType', 'platform', 'status', 'summary', 'metaEndpointPreview', 'createdAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.businessId)
+        && data.postId is string && data.postId.size() <= 128
+        && data.eventType in [
+          'url_validated',
+          'brand_extracted',
+          'posts_generated',
+          'post_regenerated',
+          'block_regenerated',
+          'post_scheduled',
+          'meta_publish_simulated',
+          'meta_publish_error_simulated',
+          'plan_upgraded',
+          'admin_action'
+        ]
+        && data.platform in ['instagram', 'facebook', 'system']
+        && data.status in ['ok', 'pending', 'error']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.metaEndpointPreview is string && data.metaEndpointPreview.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidModelEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['id', 'provider', 'modelName', 'label', 'enabled', 'priority', 'costTier', 'inputRateEurPer1M', 'outputRateEurPer1M', 'notes'])
+        && entry.keys().hasOnly(['id', 'provider', 'modelName', 'label', 'enabled', 'priority', 'costTier', 'inputRateEurPer1M', 'outputRateEurPer1M', 'notes'])
+        && isValidId(entry.id)
+        && entry.provider in ['local', 'groq', 'openrouter', 'gemini']
+        && entry.modelName is string && entry.modelName.size() >= 1 && entry.modelName.size() <= 120
+        && entry.label is string && entry.label.size() >= 1 && entry.label.size() <= 120
+        && entry.enabled is bool
+        && entry.priority is int && entry.priority >= 1 && entry.priority <= 50
+        && entry.costTier in ['gratis', 'capa_gratuita', 'economico', 'premium']
+        && (entry.inputRateEurPer1M is number) && entry.inputRateEurPer1M >= 0 && entry.inputRateEurPer1M <= 100
+        && (entry.outputRateEurPer1M is number) && entry.outputRateEurPer1M >= 0 && entry.outputRateEurPer1M <= 100
+        && entry.notes is string && entry.notes.size() <= 240;
+    }
+
+    function isValidSystemAiConfig(data) {
+      return data.keys().hasAll(['models', 'dailyBudgetEur', 'localHtmlOnlyByDefault', 'allowPaidAiFallback', 'defaultVariantCount', 'updatedAt'])
+        && data.keys().hasOnly(['models', 'dailyBudgetEur', 'localHtmlOnlyByDefault', 'allowPaidAiFallback', 'defaultVariantCount', 'updatedAt'])
+        && data.models is list && data.models.size() >= 1 && data.models.size() <= 12
+        && isValidModelEntry(data.models[0])
+        && (data.dailyBudgetEur is number) && data.dailyBudgetEur >= 0 && data.dailyBudgetEur <= 1000
+        && data.localHtmlOnlyByDefault is bool
+        && data.allowPaidAiFallback is bool
+        && data.defaultVariantCount in [1, 3, 5]
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessageTemplate(data) {
+      return data.keys().hasAll(['id', 'platform', 'format', 'blockId', 'title', 'skeletonHeadline', 'skeletonBody', 'skeletonCaption', 'skeletonCta', 'variants', 'active', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'platform', 'format', 'blockId', 'title', 'skeletonHeadline', 'skeletonBody', 'skeletonCaption', 'skeletonCta', 'variants', 'active', 'updatedAt'])
+        && isValidId(data.id)
+        && data.platform in ['instagram', 'facebook']
+        && data.format in ['carrusel', 'post', 'reel_guion', 'historia']
+        && data.blockId in ['propuesta_valor', 'servicios', 'educacion_comunidad', 'conversion']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.skeletonHeadline is string && data.skeletonHeadline.size() <= 240
+        && data.skeletonBody is string && data.skeletonBody.size() <= 1200
+        && data.skeletonCaption is string && data.skeletonCaption.size() <= 1500
+        && data.skeletonCta is string && data.skeletonCta.size() <= 280
+        && isValidStringList(data.variants, 5, 1000)
+        && data.active is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // === Colección: users ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && (incoming().role == 'usuario' || (incoming().role == 'admin' && isBootstrapAdmin()))
+        && incoming().plan == 'inicial'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (isOwner(userId) && incoming().role == existing().role && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'planStatus', 'simulatedCardLast4', 'updatedAt'])
+          ))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'info'
+          && (isOwner(userId) || isAdmin())
+          && isValidUserPrivate(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'billingName', 'taxId', 'updatedAt'])
+          && incoming().updatedAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    // === Colección: admins ===
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdminMember(incoming()) && incoming().uid == adminId && incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdminMember(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // === Colección: businesses ===
+    match /businesses/{businessId} {
+      allow get: if isValidId(businessId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(businessId)
+        && isSignedIn()
+        && isValidBusiness(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(businessId)
+        && isSignedIn()
+        && isValidBusiness(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'websiteUrl', 'sector', 'valueProposition', 'services', 'tone',
+            'targetAudience', 'missingInfoQuestions', 'confirmedDetails', 'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(businessId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // === Colección: posts ===
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/businesses/$(incoming().businessId))
+        && get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(postId)
+        && isSignedIn()
+        && isValidPost(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().businessId == existing().businessId
+        && incoming().index == existing().index
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (existing().ownerId == request.auth.uid && (
+            (existing().status != 'publicado' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'headline', 'bodyText', 'caption', 'hashtags', 'cta', 'imageSuggestion',
+              'platform', 'format', 'scheduledDate', 'scheduledTime', 'status',
+              'errorReason', 'metaReadyPayload', 'updatedAt'
+            ]))
+            || (existing().status == 'publicado' && incoming().status == 'publicado' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'scheduledDate', 'scheduledTime', 'updatedAt'
+            ]))
+          ))
+        );
+      allow delete: if isValidId(postId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // === Colección: calendarSlots ===
+    match /calendarSlots/{slotId} {
+      allow get: if isValidId(slotId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(slotId)
+        && isSignedIn()
+        && isValidCalendarSlot(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/businesses/$(incoming().businessId))
+        && get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(slotId)
+        && isSignedIn()
+        && isValidCalendarSlot(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().businessId == existing().businessId
+        && incoming().postId == existing().postId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'time', 'platform', 'title', 'status', 'updatedAt'
+          ]))
+        );
+      allow delete: if isValidId(slotId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // === Colección: events ===
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(eventId)
+        && isSignedIn()
+        && isValidEventLog(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId)
+        && isAdmin()
+        && isValidEventLog(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary']);
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // === Colección: systemConfig (solo admin modifica, lectura autenticada) ===
+    match /systemConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'ai_settings' && isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isValidId(configId)
+        && configId == 'ai_settings'
+        && isAdmin()
+        && isValidSystemAiConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && configId == 'ai_settings'
+        && isAdmin()
+        && isValidSystemAiConfig(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+
+    // === Colección: messageTemplates (catálogo editable por admin AsExIA) ===
+    match /messageTemplates/{templateId} {
+      allow get: if isValidId(templateId) && isSignedIn() && (existing().active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isValidId(templateId)
+        && isAdmin()
+        && isValidMessageTemplate(incoming())
+        && incoming().id == templateId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId)
+        && isAdmin()
+        && isValidMessageTemplate(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    // === Comprobación de conexión inicial ===
+    match /test/connection {
+      allow get: if false;
+    }
+  }
+}

@@ -1,0 +1,483 @@
+{
+  "entities": {
+    "User": {
+      "title": "Usuario",
+      "description": "Perfil operativo del usuario en BexIA y estado de su suscripción.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["usuario", "admin"]
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["inicial", "negocio", "agencia"]
+        },
+        "planStatus": {
+          "type": "string",
+          "enum": ["activo", "prueba", "cancelado"]
+        },
+        "simulatedCardLast4": {
+          "type": "string",
+          "maxLength": 4,
+          "pattern": "^[0-9]{0,4}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "plan", "planStatus", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "Datos privados de usuario",
+      "description": "Información personal y de facturación aislada del usuario.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "billingName": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "taxId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "Administrador AsExIA",
+      "description": "Registro de administradores autorizados para la consola de AsExIA.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Business": {
+      "title": "Negocio",
+      "description": "Resumen de marca extraído desde la URL del negocio y confirmado por el usuario.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "websiteUrl": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 500
+        },
+        "sector": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "valueProposition": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "services": {
+          "type": "array",
+          "description": "Lista de servicios detectados (máximo 12)"
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "targetAudience": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "missingInfoQuestions": {
+          "type": "array",
+          "description": "Preguntas de confirmación cuando falta información en la web (máximo 8)"
+        },
+        "confirmedDetails": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["borrador", "analizado", "generando", "listo"]
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "websiteUrl", "sector", "valueProposition", "services", "tone", "targetAudience", "missingInfoQuestions", "confirmedDetails", "status", "isDemo", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Publicación",
+      "description": "Publicación individual dentro de los 4 bloques de contenido para Instagram y Facebook.",
+      "type": "object",
+      "properties": {
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "blockId": {
+          "type": "string",
+          "enum": ["propuesta_valor", "servicios", "educacion_comunidad", "conversion"]
+        },
+        "blockLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["instagram", "facebook"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["carrusel", "post", "reel_guion", "historia"]
+        },
+        "headline": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "bodyText": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Lista de hashtags recomendados (máximo 15)"
+        },
+        "cta": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "imageSuggestion": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "scheduledTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["borrador", "programado", "publicado", "error"]
+        },
+        "errorReason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "metaReadyPayload": {
+          "type": "object",
+          "description": "Estructura preparada para futura integración con Meta Graph API"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["businessId", "ownerId", "index", "blockId", "blockLabel", "platform", "format", "headline", "bodyText", "caption", "hashtags", "cta", "imageSuggestion", "scheduledDate", "scheduledTime", "status", "errorReason", "metaReadyPayload", "createdAt", "updatedAt"]
+    },
+    "CalendarSlot": {
+      "title": "Franja de Calendario",
+      "description": "Entrada del calendario editorial vinculada a una publicación programada o publicada.",
+      "type": "object",
+      "properties": {
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^[0-9]{2}:[0-9]{2}$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["instagram", "facebook"]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["borrador", "programado", "publicado", "error"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["businessId", "ownerId", "postId", "date", "time", "platform", "title", "status", "createdAt", "updatedAt"]
+    },
+    "EventLog": {
+      "title": "Evento de Auditoría y Meta Graph API",
+      "description": "Registro de eventos operativos y simulaciones preparadas para conectar la Meta Graph API.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "businessId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "url_validated",
+            "brand_extracted",
+            "posts_generated",
+            "post_regenerated",
+            "block_regenerated",
+            "post_scheduled",
+            "meta_publish_simulated",
+            "meta_publish_error_simulated",
+            "plan_upgraded",
+            "admin_action"
+          ]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["instagram", "facebook", "system"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "pending", "error"]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "metaEndpointPreview": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "businessId", "postId", "eventType", "platform", "status", "summary", "metaEndpointPreview", "createdAt"]
+    },
+    "SystemAiConfig": {
+      "title": "Configuración de Modelos y Presupuesto IA",
+      "description": "Prioridad ordenada de modelos gratuitos/económicos, tope diario en EUR y reglas de lectura sin IA administradas por AsExIA.",
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "array",
+          "description": "Lista ordenada de hasta 12 proveedores/modelos configurables"
+        },
+        "dailyBudgetEur": {
+          "type": "number",
+          "description": "Tope máximo diario en euros para peticiones IA de pago"
+        },
+        "localHtmlOnlyByDefault": {
+          "type": "boolean"
+        },
+        "allowPaidAiFallback": {
+          "type": "boolean"
+        },
+        "defaultVariantCount": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["models", "dailyBudgetEur", "localHtmlOnlyByDefault", "allowPaidAiFallback", "defaultVariantCount", "updatedAt"]
+    },
+    "MessageTemplate": {
+      "title": "Plantilla de Mensaje por Red y Formato",
+      "description": "Plantilla pregenerada con estructura y variantes configurables para componer publicaciones a coste cero o guiar a la IA.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["instagram", "facebook"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["carrusel", "post", "reel_guion", "historia"]
+        },
+        "blockId": {
+          "type": "string",
+          "enum": ["propuesta_valor", "servicios", "educacion_comunidad", "conversion"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "skeletonHeadline": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "skeletonBody": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "skeletonCaption": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "skeletonCta": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "variants": {
+          "type": "array",
+          "description": "Hasta 5 variantes sugeridas editables en tabla"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "platform", "format", "blockId", "title", "skeletonHeadline", "skeletonBody", "skeletonCaption", "skeletonCta", "variants", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Perfil operativo de usuario y plan de suscripción"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Datos personales aislados (correo y facturación)"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Miembros con rol de administración AsExIA"
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Negocios analizados desde URL y su resumen de marca"
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Las 20 publicaciones generadas por negocio y su estado"
+    },
+    "/calendarSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/CalendarSlot" },
+      "description": "Franjas del calendario editorial por negocio"
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventLog" },
+      "description": "Registro de eventos operativos y preparación de Meta Graph API"
+    },
+    "/systemConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SystemAiConfig" },
+      "description": "Configuración global de prioridad de modelos y presupuesto IA"
+    },
+    "/messageTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/MessageTemplate" },
+      "description": "Biblioteca editable de plantillas por red y formato"
+    }
+  }
+}
